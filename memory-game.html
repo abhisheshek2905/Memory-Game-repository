@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Game</title>
+    <style>
+        /* Reset default styles and set up CSS custom properties for theming */
+        :root {
+            /* Light Mode Colors (Default) */
+            --primary-color: #2196f3;
+            --background-color: #f5f5f5;
+            --card-back: #1976d2;
+            --card-front: #ffffff;
+            --text-color: #333333;
+            --success-color: #4caf50;
+            --shadow-color: rgba(0, 0, 0, 0.1);
+            --modal-overlay: rgba(0, 0, 0, 0.5);
+            --modal-background: #ffffff;
+            --controls-background: #ffffff;
+            --transition-duration: 0.3s;
+        }
+
+        /* Dark Mode Colors */
+        html[data-theme="dark"] {
+            --primary-color: #64b5f6;
+            --background-color: #1a1a1a;
+            --card-back: #0d47a1;
+            --card-front: #2a2a2a;
+            --text-color: #e0e0e0;
+            --success-color: #66bb6a;
+            --shadow-color: rgba(0, 0, 0, 0.3);
+            --modal-overlay: rgba(0, 0, 0, 0.7);
+            --modal-background: #2a2a2a;
+            --controls-background: #2a2a2a;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            transition: background-color var(--transition-duration) ease,
+                        color var(--transition-duration) ease,
+                        border-color var(--transition-duration) ease,
+                        box-shadow var(--transition-duration) ease;
+        }
+
+        /* Base styles for responsive typography and spacing */
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        /* Main container with max-width for larger screens */
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        /* Game header styles */
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        /* Game controls and statistics panel */
+        .controls {
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            gap: 1rem;
+            background: var(--controls-background);
+            padding: 1rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px var(--shadow-color);
+            margin-bottom: 2rem;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.25rem;
+            font-weight: bold;
+        }
+
+        /* Grid size selector styles */
+        .grid-selector {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        button {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 4px;
+            background: var(--primary-color);
+            color: white;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background-color 0.3s ease;
+        }
+
+        button:hover {
+            background-color: #1565c0;
+        }
+
+        button.active {
+            background-color: #0d47a1;
+        }
+
+        /* Theme toggle button styles */
+        .theme-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            transition: all var(--transition-duration) ease;
+            box-shadow: 0 2px 8px var(--shadow-color);
+            z-index: 1000;
+        }
+
+        .theme-toggle:hover {
+            background-color: var(--primary-color);
+            transform: rotate(20deg) scale(1.1);
+            box-shadow: 0 4px 12px var(--shadow-color);
+        }
+
+        .theme-toggle:active {
+            transform: rotate(20deg) scale(0.95);
+        }
+
+        .theme-toggle:focus {
+            outline: 3px solid var(--primary-color);
+            outline-offset: 2px;
+        }
+
+        /* Responsive theme toggle */
+        @media (max-width: 600px) {
+            .theme-toggle {
+                top: 10px;
+                right: 10px;
+                width: 45px;
+                height: 45px;
+                font-size: 1.25rem;
+            }
+        }
+        .game-grid {
+            display: grid;
+            gap: 10px;
+            margin: 0 auto;
+            perspective: 1000px; /* For 3D card flip effect */
+        }
+
+        .grid-4x4 {
+            grid-template-columns: repeat(4, 1fr);
+            max-width: 600px;
+        }
+
+        .grid-6x6 {
+            grid-template-columns: repeat(6, 1fr);
+            max-width: 800px;
+        }
+
+        /* Card styles with 3D flip animation */
+        .card {
+            aspect-ratio: 3/4;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s;
+            cursor: pointer;
+        }
+
+        .card:focus {
+            outline: 3px solid var(--primary-color);
+            outline-offset: 2px;
+        }
+
+        .card[aria-pressed="true"] {
+            transform: rotateY(180deg);
+        }
+
+        .card.matched {
+            transform: rotateY(180deg);
+            cursor: default;
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .card-front {
+            background: var(--card-front);
+            transform: rotateY(180deg);
+        }
+
+        .card-back {
+            background: var(--card-back);
+            color: white;
+        }
+
+        /* Win modal styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--modal-overlay);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: var(--modal-background);
+            padding: 2rem;
+            border-radius: 8px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+
+        /* Best scores section */
+        .best-scores {
+            margin-top: 2rem;
+            text-align: center;
+        }
+
+        .scores-list {
+            max-width: 600px;
+            margin: 1rem auto;
+            background: var(--controls-background);
+            padding: 1rem;
+            border-radius: 8px;
+        }
+
+        /* Responsive design adjustments */
+        @media (max-width: 600px) {
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .game-grid {
+                gap: 5px;
+            }
+
+            .card-face {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Theme toggle button -->
+    <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode" title="Toggle dark/light mode">
+        <span id="themeIcon">🌙</span>
+    </button>
+
+    <div class="container">
+        <!-- Game header with title and instructions -->
+        <header class="header">
+            <h1>Memory Game</h1>
+            <p>Match all the pairs to win! Use keyboard or mouse to play.</p>
+        </header>
+
+        <!-- Game statistics panel -->
+        <div class="controls">
+            <div class="stat">
+                <h2>Moves</h2>
+                <p class="stat-value moves" aria-live="polite">0</p>
+            </div>
+            <div class="stat">
+                <h2>Time</h2>
+                <p class="stat-value timer" aria-live="polite">00:00</p>
+            </div>
+            <div class="stat">
+                <h2>Rating</h2>
+                <p class="stat-value rating" aria-live="polite">★★★</p>
+            </div>
+        </div>
+
+        <!-- Grid size selector -->
+        <div class="grid-selector">
+            <button class="grid-btn active" data-size="4">4x4 Grid</button>
+            <button class="grid-btn" data-size="6">6x6 Grid</button>
+        </div>
+
+        <!-- Game grid -->
+        <div class="game-grid grid-4x4" role="grid" aria-label="Memory Game Grid"></div>
+
+        <!-- Best scores section -->
+        <div class="best-scores">
+            <h2>Best Scores</h2>
+            <div class="scores-list"></div>
+        </div>
+    </div>
+
+    <!-- Win modal -->
+    <div class="modal" role="dialog" aria-label="Game Complete">
+        <div class="modal-content">
+            <h2>Congratulations!</h2>
+            <p>You've completed the game!</p>
+            <p class="final-stats"></p>
+            <button class="play-again">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // Theme Manager Utility
+        const ThemeManager = {
+            STORAGE_KEY: 'memoryGameTheme',
+            DARK_MODE_CLASS: 'dark',
+            LIGHT_MODE: 'light',
+            DARK_MODE: 'dark',
+            SYSTEM_MODE: 'system',
+
+            /**
+             * Initialize theme on page load
+             */
+            init() {
+                // Get stored preference or system preference
+                const userPreference = this.getUserPreference();
+                const theme = userPreference || this.getSystemPreference();
+                
+                // Apply theme
+                this.setTheme(theme);
+                
+                // Listen for system preference changes
+                this.syncThemeWithSystem();
+            },
+
+            /**
+             * Get system preference using prefers-color-scheme media query
+             */
+            getSystemPreference() {
+                return window.matchMedia('(prefers-color-scheme: dark)').matches 
+                    ? this.DARK_MODE 
+                    : this.LIGHT_MODE;
+            },
+
+            /**
+             * Get user preference from localStorage
+             */
+            getUserPreference() {
+                const stored = localStorage.getItem(this.STORAGE_KEY);
+                if (!stored) return null;
+                
+                try {
+                    const data = JSON.parse(stored);
+                    if (data.mode === this.SYSTEM_MODE) {
+                        return null; // Will use system preference
+                    }
+                    return data.mode;
+                } catch (e) {
+                    console.error('Error parsing theme preference:', e);
+                    return null;
+                }
+            },
+
+            /**
+             * Set theme and save preference to localStorage
+             */
+            setTheme(theme) {
+                if (theme === this.DARK_MODE) {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                } else {
+                    document.documentElement.removeAttribute('data-theme');
+                }
+                
+                // Save preference
+                localStorage.setItem(this.STORAGE_KEY, JSON.stringify({
+                    mode: theme,
+                    timestamp: new Date().toISOString()
+                }));
+                
+                // Dispatch custom event for other components
+                window.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
+            },
+
+            /**
+             * Toggle between light and dark modes
+             */
+            toggleTheme() {
+                const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+                this.setTheme(isDark ? this.LIGHT_MODE : this.DARK_MODE);
+            },
+
+            /**
+             * Get current theme
+             */
+            getCurrentTheme() {
+                return document.documentElement.getAttribute('data-theme') === 'dark' 
+                    ? this.DARK_MODE 
+                    : this.LIGHT_MODE;
+            },
+
+            /**
+             * Listen for system preference changes
+             */
+            syncThemeWithSystem() {
+                const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+                
+                // Modern browsers
+                if (mediaQuery.addEventListener) {
+                    mediaQuery.addEventListener('change', (e) => {
+                        // Only apply if user hasn't manually selected a preference
+                        const userPreference = localStorage.getItem(this.STORAGE_KEY);
+                        if (!userPreference) {
+                            this.setTheme(e.matches ? this.DARK_MODE : this.LIGHT_MODE);
+                        }
+                    });
+                }
+                // Legacy browsers
+                else if (mediaQuery.addListener) {
+                    mediaQuery.addListener((e) => {
+                        const userPreference = localStorage.getItem(this.STORAGE_KEY);
+                        if (!userPreference) {
+                            this.setTheme(e.matches ? this.DARK_MODE : this.LIGHT_MODE);
+                        }
+                    });
+                }
+            }
+        };
+
+        // Game state management
+        const gameState = {
+            moves: 0,
+            matches: 0,
+            timer: 0,
+            timerInterval: null,
+            firstCard: null,
+            secondCard: null,
+            canFlip: true,
+            gridSize: 4,
+            totalPairs: 8,
+            gameStarted: false
+        };
+
+        // DOM Elements
+        const elements = {
+            grid: document.querySelector('.game-grid'),
+            moves: document.querySelector('.moves'),
+            timer: document.querySelector('.timer'),
+            rating: document.querySelector('.rating'),
+            modal: document.querySelector('.modal'),
+            finalStats: document.querySelector('.final-stats'),
+            gridButtons: document.querySelectorAll('.grid-btn'),
+            scoresList: document.querySelector('.scores-list')
+        };
+
+        // Card symbols (emojis) for both grid sizes
+        const symbols = {
+            '4x4': ['🎨', '🎭', '🎪', '🎫', '🎯', '🎲', '🎮', '🎰'],
+            '6x6': ['🎨', '🎭', '🎪', '🎫', '🎯', '🎲', '🎮', '🎰', '🎱', '🎳', 
+                   '🎸', '🎺', '🎻', '🎹', '🎷', '🥁', '🎼', '🎵']
+        };
+
+        // Shuffle array using Fisher-Yates algorithm
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // Create a single card element
+        function createCard(symbol, index) {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.setAttribute('role', 'gridcell');
+            card.setAttribute('aria-pressed', 'false');
+            card.setAttribute('tabindex', '0');
+            card.setAttribute('aria-label', `Card ${index + 1}`);
+            
+            card.innerHTML = `
+                <div class="card-face card-front">${symbol}</div>
+                <div class="card-face card-back">?</div>
+            `;
+            
+            card.dataset.symbol = symbol;
+            return card;
+        }
+
+        // Initialize or reset game grid
+        function initializeGrid() {
+            // Clear existing grid and reset game state
+            elements.grid.innerHTML = '';
+            gameState.moves = 0;
+            gameState.matches = 0;
+            gameState.firstCard = null;
+            gameState.secondCard = null;
+            gameState.canFlip = true;
+            gameState.gameStarted = false;
+            
+            // Reset display elements
+            elements.moves.textContent = '0';
+            elements.rating.textContent = '★★★';
+            clearInterval(gameState.timerInterval);
+            gameState.timer = 0;
+            elements.timer.textContent = '00:00';
+
+            // Set up grid based on selected size
+            const currentSymbols = symbols[`${gameState.gridSize}x${gameState.gridSize}`];
+            gameState.totalPairs = currentSymbols.length;
+            
+            // Update grid class for correct layout
+            elements.grid.className = `game-grid grid-${gameState.gridSize}x${gameState.gridSize}`;
+            
+            // Create and shuffle cards
+            const shuffledSymbols = shuffle([...currentSymbols, ...currentSymbols]);
+            shuffledSymbols.forEach((symbol, index) => {
+                elements.grid.appendChild(createCard(symbol, index));
+            });
+        }
+
+        // Start game timer
+        function startTimer() {
+            if (!gameState.gameStarted) {
+                gameState.gameStarted = true;
+                gameState.timerInterval = setInterval(() => {
+                    gameState.timer++;
+                    const minutes = Math.floor(gameState.timer / 60);
+                    const seconds = gameState.timer % 60;
+                    elements.timer.textContent = 
+                        `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                }, 1000);
+            }
+        }
+
+        // Update star rating based on number of moves
+        function updateRating() {
+            const moves = gameState.moves;
+            const maxMoves = gameState.totalPairs * 2.5;
+            
+            if (moves <= maxMoves) {
+                elements.rating.textContent = '★★★';
+            } else if (moves <= maxMoves * 1.5) {
+                elements.rating.textContent = '★★☆';
+            } else {
+                elements.rating.textContent = '★☆☆';
+            }
+        }
+
+        // Check for win condition and handle game completion
+        function checkWin() {
+            if (gameState.matches === gameState.totalPairs) {
+                clearInterval(gameState.timerInterval);
+                
+                // Save score to localStorage
+                const score = {
+                    moves: gameState.moves,
+                    time: gameState.timer,
+                    rating: elements.rating.textContent,
+                    gridSize: gameState.gridSize,
+                    date: new Date().toISOString()
+                };
+                
+                const scores = JSON.parse(localStorage.getItem('memoryGameScores') || '[]');
+                scores.push(score);
+                scores.sort((a, b) => a.moves - b.moves);
+                localStorage.setItem('memoryGameScores', JSON.stringify(scores.slice(0, 5)));
+                
+                // Show win modal
+                elements.finalStats.textContent = `
+                    Moves: ${gameState.moves}
+                    Time: ${elements.timer.textContent}
+                    Rating: ${elements.rating.textContent}
+                `;
+                elements.modal.style.display = 'flex';
+                
+                updateScoresList();
+            }
+        }
+
+        // Update the display of best scores
+        function updateScoresList() {
+            const scores = JSON.parse(localStorage.getItem('memoryGameScores') || '[]');
+            elements.scoresList.innerHTML = scores.length ? 
+                scores.map((score, index) => `
+                    <p>${index + 1}. ${score.gridSize}x${score.gridSize} Grid - 
+                       ${score.moves} Moves, 
+                       Time: ${Math.floor(score.time / 60)}:${(score.time % 60).toString().padStart(2, '0')}, 
+                       Rating: ${score.rating}</p>
+                `).join('') :
+                '<p>No scores yet. Start playing to set some records!</p>';
+        }
+
+        // Handle card flip logic
+        function flipCard(card) {
+            if (!gameState.canFlip || card.classList.contains('matched') || 
+                card.getAttribute('aria-pressed') === 'true') return;
+
+            startTimer();
+            card.setAttribute('aria-pressed', 'true');
+
+            if (!gameState.firstCard) {
+                gameState.firstCard = card;
+            } else if (!gameState.secondCard && card !== gameState.firstCard) {
+                gameState.secondCard = card;
+                gameState.canFlip = false;
+                gameState.moves++;
+                elements.moves.textContent = gameState.moves;
+                updateRating();
+
+                // Check for match
+                if (gameState.firstCard.dataset.symbol === gameState.secondCard.dataset.symbol) {
+                    gameState.matches++;
+                    gameState.firstCard.classList.add('matched');
+                    gameState.secondCard.classList.add('matched');
+                    gameState.firstCard.setAttribute('aria-label', 'Matched');
+                    gameState.secondCard.setAttribute('aria-label', 'Matched');
+                    gameState.firstCard = null;
+                    gameState.secondCard = null;
+                    gameState.canFlip = true;
+                    checkWin();
+                } else {
+                    // No match - flip cards back
+                    setTimeout(() => {
+                        gameState.firstCard.setAttribute('aria-pressed', 'false');
+                        gameState.secondCard.setAttribute('aria-pressed', 'false');
+                        gameState.firstCard = null;
+                        gameState.secondCard = null;
+                        gameState.canFlip = true;
+                    }, 1000);
+                }
+            }
+        }
+
+        // Event Listeners
+        elements.grid.addEventListener('click', (e) => {
+            const card = e.target.closest('.card');
+            if (card) flipCard(card);
+        });
+
+        elements.grid.addEventListener('keydown', (e) => {
+            const card = e.target.closest('.card');
+            if (card && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                flipCard(card);
+            }
+        });
+
+        document.querySelector('.play-again').addEventListener('click', () => {
+            elements.modal.style.display = 'none';
+            initializeGrid();
+        });
+
+        elements.gridButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const size = parseInt(button.dataset.size);
+                if (size !== gameState.gridSize) {
+                    gameState.gridSize = size;
+                    elements.gridButtons.forEach(btn => btn.classList.toggle('active'));
+                    initializeGrid();
+                }
+            });
+        });
+
+        /**
+         * Update theme toggle button icon based on current theme
+         */
+        function updateThemeIcon() {
+            const themeIcon = document.getElementById('themeIcon');
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            themeIcon.textContent = isDark ? '☀️' : '🌙';
+            const label = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+            document.getElementById('themeToggle').setAttribute('aria-label', label);
+            document.getElementById('themeToggle').setAttribute('title', label);
+        }
+
+        /**
+         * Initialize theme manager and set up event listeners
+         */
+        function initializeTheme() {
+            // Initialize theme based on system preference or stored preference
+            ThemeManager.init();
+            updateThemeIcon();
+            
+            // Set up theme toggle button
+            const themeToggle = document.getElementById('themeToggle');
+            themeToggle.addEventListener('click', () => {
+                ThemeManager.toggleTheme();
+                updateThemeIcon();
+            });
+            
+            // Listen for theme changes from other sources
+            window.addEventListener('themechange', () => {
+                updateThemeIcon();
+            });
+        }
+
+        // Initialize game theme and grid
+        initializeTheme();
+        updateScoresList();
+        initializeGrid();
+    </script>
+</body>
+</html>
