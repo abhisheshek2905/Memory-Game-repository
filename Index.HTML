@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Inference Playground – Learn Fine-Tuning Behavior</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{font-family:system-ui;background:#f7f8fb;margin:0}
+header{background:#1f2937;color:#fff;padding:20px}
+main{max-width:1100px;margin:auto;padding:20px}
+section{background:#fff;border-radius:10px;padding:16px;margin-bottom:18px;box-shadow:0 4px 12px rgba(0,0,0,.06)}
+h2{margin-top:0}
+label{font-weight:600;font-size:14px}
+input,textarea,select,button{width:100%;padding:8px;margin-top:4px}
+button{background:#2563eb;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer}
+button:disabled{background:#9ca3af}
+.status.ok{color:#15803d;font-weight:600}
+.status.warn{color:#b45309;font-weight:600}
+.output{background:#0f172a;color:#e5e7eb;padding:12px;border-radius:8px;white-space:pre-wrap;min-height:120px}
+</style>
+</head>
+
+<body>
+<header>
+<h1>Inference Playground</h1>
+<p>Learn inference tuning vs fine-tuning — safely in the browser</p>
+</header>
+
+<main>
+
+<section>
+<h2>🔐 API Key Setup</h2>
+<label>API Key</label>
+<input id="apiKey" placeholder="Paste Gemini API key here">
+<button id="validateBtn">Validate API Key</button>
+<div id="apiStatus"></div>
+<p style="font-size:13px;color:#555">
+Because this runs locally in your browser, full API validation is done when you run a prompt.
+</p>
+</section>
+
+<section>
+<h2>🧠 Model Selection</h2>
+<select id="modelSelect" disabled>
+<option value="models/gemini-1.5-flash">gemini-1.5-flash (safe default)</option>
+<option value="models/gemini-1.5-pro">gemini-1.5-pro</option>
+</select>
+</section>
+
+<section>
+<h2>🧠 Instruction & Prompt</h2>
+<textarea id="systemPrompt">You are a clear, helpful teacher.</textarea>
+<textarea id="userPrompt" placeholder="Ask something..."></textarea>
+<button id="runBtn" disabled>Run Prompt</button>
+</section>
+
+<section>
+<h2>📤 Model Output</h2>
+<div id="output" class="output">Waiting…</div>
+<div id="meta"></div>
+</section>
+
+<section>
+<h2>📘 Why validation works this way</h2>
+<p><strong>Browser apps cannot safely call all AI endpoints.</strong></p>
+<p>So we:</p>
+<ul>
+<li>Validate key format first</li>
+<li>Run the real check when generating text</li>
+<li>Explain failures clearly</li>
+</ul>
+<p>This is how real client-side AI tools work.</p>
+</section>
+
+</main>
+
+<script>
+const apiKeyInput = document.getElementById("apiKey");
+const validateBtn = document.getElementById("validateBtn");
+const apiStatus = document.getElementById("apiStatus");
+const runBtn = document.getElementById("runBtn");
+const modelSelect = document.getElementById("modelSelect");
+const output = document.getElementById("output");
+const meta = document.getElementById("meta");
+
+validateBtn.onclick = () => {
+  const key = apiKeyInput.value.trim();
+  if (!key || key.length < 20) {
+    apiStatus.textContent = "❌ This doesn’t look like a valid API key.";
+    apiStatus.className = "status warn";
+    return;
+  }
+  apiStatus.textContent = "✅ API key accepted. Real validation happens when you run a prompt.";
+  apiStatus.className = "status ok";
+  runBtn.disabled = false;
+  modelSelect.disabled = false;
+};
+
+runBtn.onclick = async () => {
+  output.textContent = "Running...";
+  meta.textContent = "";
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/${modelSelect.value}:generateContent?key=${apiKeyInput.value}`,
+      {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({
+          contents:[{parts:[{text:systemPrompt.value + "\n\n" + userPrompt.value}]}]
+        })
+      }
+    );
+
+    if (!res.ok) throw new Error("Generation failed");
+
+    const data = await res.json();
+    output.textContent =
+      data.candidates?.[0]?.content?.parts?.[0]?.text || "No output returned.";
+    meta.textContent = "Model used: " + modelSelect.value;
+  } catch (e) {
+    output.textContent =
+      "❌ The request failed.\n\nPossible reasons:\n• Invalid API key\n• No quota\n• Model access not enabled\n\nTry another model or check your Google AI Studio settings.";
+  }
+};
+</script>
+</body>
+</html>
